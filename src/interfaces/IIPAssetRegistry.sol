@@ -353,6 +353,13 @@ interface IIPAssetRegistry is IERC165, ITermsRegistry {
     ///         Returns false for unknown agreements.
     function isAgreementActive(bytes32 agreementId) external view returns (bool);
 
+    /// @notice The blocking `EXCLUSIVE_ASSET_WIDE` agreement for `assetId`,
+    ///         including a frozen one, or `bytes32(0)` if there is none.
+    /// @dev    An agreement blocks until it expires or is revoked. Freezing
+    ///         does not end it, so the returned agreement can be inactive.
+    ///         Never reverts.
+    function exclusiveAgreementOf(bytes32 assetId) external view returns (bytes32 agreementId);
+
     // =====================================================================
     // Revocation
     // =====================================================================

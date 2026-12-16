@@ -27,8 +27,8 @@ contract InterfaceIdTest is TestBase {
     ///         these break — re-pin here, in the docs, and in any
     ///         `supportsInterface` implementation.
     function test_PinnedInterfaceIds() public pure {
-        assertEqB4(type(IIPAssetRegistry).interfaceId, bytes4(0x72117f80));
-        assertEqB4(type(ITermsRegistry).interfaceId, bytes4(0x38c7f550));
+        assertEqB4(type(IIPAssetRegistry).interfaceId, bytes4(0x73b8406f));
+        assertEqB4(type(ITermsRegistry).interfaceId, bytes4(0x142e3480));
     }
 
     /// @notice Emitted by `test_RecordInterfaceIds` so the pinned values are
