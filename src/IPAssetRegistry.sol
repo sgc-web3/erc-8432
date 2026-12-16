@@ -12,7 +12,9 @@ import {
     LicenseTerms,
     RightsSummary,
     RegistrationParams,
-    AgreementParams
+    AgreementParams,
+    EXCLUSIVE_ASSET_WIDE,
+    EXCLUSIVITY_CONFLICT
 } from "./interfaces/IPAssetTypes.sol";
 import {IIPAssetRegistry} from "./interfaces/IIPAssetRegistry.sol";
 import {ITermsRegistry} from "./interfaces/ITermsRegistry.sol";
@@ -147,7 +149,7 @@ contract IPAssetRegistry is IIPAssetRegistry {
         bool    transferable;
         bool    revocable;
         bool    sublicensable;
-        bool    exclusive;
+        uint8   exclusive;
         bytes32 jurisdictionScope;
         RightsSummary rights;
         string  uri;
@@ -178,6 +180,16 @@ contract IPAssetRegistry is IIPAssetRegistry {
 
     // trusted issuers: topicId => issuer => trusted
     mapping(bytes32 => mapping(address => bool)) private _trustedIssuer;
+
+    // Per asset: what the exclusivity check needs. Updated when an agreement is
+    // created or revoked, so the check never loops over the asset's agreements.
+    struct Reservation {
+        bytes32 holder;    // the latest ASSET_WIDE agreement for the asset
+        uint64  perpetual; // unrevoked other agreements with no expiry
+        uint64  finite;    // unrevoked other agreements with an expiry
+        uint64  until;     // latest expiry among those; 0 when `finite` is 0
+    }
+    mapping(bytes32 => Reservation) private _reservations;
 
     // =====================================================================
     // EIP-712 constants (derivation-attestation signatures)
@@ -596,6 +608,7 @@ contract IPAssetRegistry is IIPAssetRegistry {
         if ((bytes(terms.uri).length == 0) != (terms.contentHash == bytes32(0))) {
             revert IncompleteLegalWrapper();
         }
+        if (terms.exclusive > EXCLUSIVE_ASSET_WIDE) revert UnknownExclusivity(terms.exclusive);
         termsId = keccak256(abi.encode(terms)); // content-addressed
         StoredTerms storage s = _terms[termsId];
         if (!s.registered) {
@@ -837,6 +850,7 @@ contract IPAssetRegistry is IIPAssetRegistry {
             g.tokenId = p.agreementTokenId;
         }
         a.agreementIds.push(agreementId);
+        _reserve(g, agreementId);
 
         emit LicenseAgreementCreated(
             agreementId,
@@ -1020,6 +1034,62 @@ contract IPAssetRegistry is IIPAssetRegistry {
     }
 
     // =====================================================================
+    // Asset-wide exclusivity
+    // =====================================================================
+
+    function _assetWide(bytes32 termsId) private view returns (bool) {
+        return _terms[termsId].exclusive == EXCLUSIVE_ASSET_WIDE;
+    }
+
+    /// @dev Blocking: not revoked and not expired. Freezing is ignored on
+    ///      purpose, and so is the ERC-721 holder, which keeps the check free
+    ///      of external calls.
+    function _blocking(bytes32 agreementId) private view returns (bool) {
+        AgreementRecord storage g = _agreements[agreementId];
+        // forge-lint: disable-next-line(block-timestamp)
+        return g.exists && !g.revoked && (g.expiry == 0 || block.timestamp < g.expiry);
+    }
+
+    /// @dev Rule 1: a blocking ASSET_WIDE agreement blocks every new agreement.
+    ///      Rule 2: any blocking agreement blocks a new ASSET_WIDE agreement.
+    ///      For rule 2, a revoked finite agreement can keep blocking until
+    ///      `until`; this keeps the check free of loops.
+    function _exclusivityConflict(bytes32 assetId, bytes32 termsId) private view returns (bool) {
+        Reservation storage r = _reservations[assetId];
+        if (_blocking(r.holder)) return true;
+        if (!_assetWide(termsId)) return false;
+        // forge-lint: disable-next-line(block-timestamp)
+        return r.perpetual != 0 || (r.finite != 0 && block.timestamp < r.until);
+    }
+
+    /// @dev Called when an agreement is created, after the hook has passed.
+    function _reserve(AgreementRecord storage g, bytes32 agreementId) private {
+        Reservation storage r = _reservations[g.assetId];
+        if (_assetWide(g.termsId)) {
+            r.holder = agreementId;
+        } else if (g.expiry == 0) {
+            ++r.perpetual;
+        } else {
+            ++r.finite;
+            if (g.expiry > r.until) r.until = g.expiry;
+        }
+    }
+
+    /// @dev Called by both revocation paths, before `revoked` is set. The
+    ///      `revoked` check stops a second revocation from counting twice.
+    function _release(AgreementRecord storage g) private {
+        if (g.revoked || _assetWide(g.termsId)) return;
+        Reservation storage r = _reservations[g.assetId];
+        if (g.expiry == 0) --r.perpetual;
+        else if (--r.finite == 0) r.until = 0;
+    }
+
+    function exclusiveAgreementOf(bytes32 assetId) external view returns (bytes32 holder) {
+        holder = _reservations[assetId].holder;
+        if (!_blocking(holder)) holder = bytes32(0);
+    }
+
+    // =====================================================================
     // 9. Revocation
     // =====================================================================
 
@@ -1030,6 +1100,7 @@ contract IPAssetRegistry is IIPAssetRegistry {
         if (!g.revocable) revert NotRevocable();
         (bool ok, bytes32 hookReason) = canRevoke(agreementId, msg.sender, reason);
         if (!ok) revert HookDenied(hookReason);
+        _release(g);
         g.revoked = true;
         emit LicenseAgreementRevoked(agreementId, msg.sender, reason);
     }
@@ -1038,6 +1109,7 @@ contract IPAssetRegistry is IIPAssetRegistry {
         if (msg.sender != admin) revert NotAdmin(); // break-glass
         AgreementRecord storage g = _agreements[agreementId];
         if (!g.exists) revert AgreementUnknown();
+        _release(g);
         g.revoked = true;
         emit LicenseAgreementRevoked(agreementId, msg.sender, reason);
     }
@@ -1107,7 +1179,7 @@ contract IPAssetRegistry is IIPAssetRegistry {
 
     function canLicense(
         bytes32 assetId,
-        bytes32,
+        bytes32 termsId,
         address acquirer,
         bytes calldata,
         bytes32
@@ -1120,6 +1192,7 @@ contract IPAssetRegistry is IIPAssetRegistry {
         if (!_assets[assetId].exists) return (false, "asset-unknown");
         if (_assets[assetId].frozen) return (false, "asset-frozen");
         if (acquirer == address(0)) return (false, "zero-acquirer");
+        if (_exclusivityConflict(assetId, termsId)) return (false, EXCLUSIVITY_CONFLICT);
         return (true, bytes32(0));
     }
 

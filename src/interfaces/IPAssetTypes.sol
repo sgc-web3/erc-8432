@@ -143,7 +143,7 @@ struct LicenseTerms {
     bool    transferable;
     bool    revocable;         // permits ordinary owner revocation; force revocation remains possible
     bool    sublicensable;     // recorded assertion only; no core sublicense action
-    bool    exclusive;
+    uint8   exclusive;         // 0 NONE, 1 DECLARED, 2 ASSET_WIDE (enforced); see EXCLUSIVE_*
     bytes32 jurisdictionScope;
 
     // 2. Mandatory rights summary
@@ -231,6 +231,16 @@ bytes32 constant ASSET_TYPE_ALGORITHM = keccak256("algorithm");
 ///      Per-jurisdiction codes follow ISO 3166-1 alpha-2 by convention
 ///      (e.g. keccak256("JP"), keccak256("US")).
 bytes32 constant JURISDICTION_WORLDWIDE = keccak256("worldwide");
+
+/// @dev Values of `LicenseTerms.exclusive`. `registerTerms` rejects any other
+///      value. Consumers treat a value they do not recognise as
+///      `EXCLUSIVE_DECLARED`.
+uint8 constant EXCLUSIVE_NONE       = 0; // not exclusive
+uint8 constant EXCLUSIVE_DECLARED   = 1; // recorded, not enforced
+uint8 constant EXCLUSIVE_ASSET_WIDE = 2; // enforced over the whole asset
+
+/// @dev Reason returned by `canLicense` when exclusivity blocks a new agreement.
+bytes32 constant EXCLUSIVITY_CONFLICT = keccak256("exclusivity-conflict");
 
 /// @dev The only well-known terms-type schema id shipped by this ERC.
 ///      keccak256 of the exact UTF-8 canonical JSON line in the ERC's

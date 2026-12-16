@@ -31,6 +31,7 @@ import {IERC165} from "./IERC165.sol";
 ///     same id.
 interface ITermsRegistry is IERC165 {
     error IncompleteLegalWrapper();
+    error UnknownExclusivity(uint8 exclusive);
 
     // =====================================================================
     // License terms
@@ -39,6 +40,8 @@ interface ITermsRegistry is IERC165 {
     /// @notice Register a content-addressed `LicenseTerms` document.
     /// @dev    Reverts with `IncompleteLegalWrapper` unless `uri` and
     ///         `contentHash` are either both present or both absent.
+    ///         Reverts with `UnknownExclusivity` if `terms.exclusive` is
+    ///         greater than `EXCLUSIVE_ASSET_WIDE`.
     ///         Re-registering an existing id succeeds without state changes
     ///         or events and returns that id.
     /// @param  terms   The canonical terms to register.

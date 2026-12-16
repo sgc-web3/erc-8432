@@ -64,6 +64,15 @@ the old terms. For an authorship correction, register a replacement asset;
 authorized administration may freeze the earlier one against future licensing
 without deactivating its existing agreements.
 
+### Does `exclusive` stop other licenses for the same asset?
+
+Only `EXCLUSIVE_ASSET_WIDE` (2). An asset-wide agreement blocks every new
+agreement for the asset, and any existing agreement blocks a new asset-wide
+one. An agreement blocks until it expires or is revoked; freezing does not
+release it. Both `createAgreement` and `acquireAgreement` then revert with
+`HookDenied(EXCLUSIVITY_CONFLICT)`. `EXCLUSIVE_DECLARED` (1) is recorded only.
+See [asset-wide exclusivity](erc-8432.md#71-asset-wide-exclusivity).
+
 ### Does `sublicensable` let a licensee call `createAgreement`?
 
 No. The flag is recorded for downstream interpretation. The core has no

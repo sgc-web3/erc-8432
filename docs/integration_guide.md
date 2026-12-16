@@ -14,6 +14,7 @@ asset and offer.
 | Inspect a grant | `agreementOf`, `getLicensee` | `agreementOf.party` is zero for ERC-721-bound agreements; use `getLicensee` for the live holder. |
 | Check a supplied witness | `isActiveAgreementHolder(agreementId, assetId, party)` | Activity includes binding, holder, expiry, revocation, and agreement freeze, but not permission for a use. |
 | Discover candidates | `activeAgreementsOf(assetId, party, cursor, limit)` | `limit` counts examined records, not matches. |
+| Check exclusivity | `exclusiveAgreementOf(assetId)` | Returns the blocking asset-wide agreement, including a frozen one, or zero. A conflicting new agreement is denied with reason `EXCLUSIVITY_CONFLICT`. |
 
 Asset and agreement reads return defined sentinels for unknown IDs rather than
 reverting; `getTerms` is the notable exception. `agreementOf` exposes the terms

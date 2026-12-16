@@ -30,7 +30,7 @@ audited. Solidity builds without external dependencies.
 
 ## Status
 
-ERC-8432 has Draft status. The interface id (`0x72117f80`) and generic schema hash
+ERC-8432 has Draft status. The interface id (`0x73b8406f`) and generic schema hash
 (`0x497589298d23e3edf03354027567294825f845d9acccc3812cbb7b7b8dc3f5fa`)
 are checked by the test suite.
 

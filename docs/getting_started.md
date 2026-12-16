@@ -18,7 +18,7 @@ registry API, [`IPAssetTypes`](../src/interfaces/IPAssetTypes.sol) for the
 file-level enums, structs, and constants, and
 [`ITermsRegistry`](../src/interfaces/ITermsRegistry.sol) for the inherited
 terms-storage API. A conforming registry reports ERC-165 support for
-`IIPAssetRegistry` (`0x72117f80`) and `ITermsRegistry` (`0x38c7f550`).
+`IIPAssetRegistry` (`0x73b8406f`) and `ITermsRegistry` (`0x142e3480`).
 Interface detection identifies a claim of support, not trustworthy records.
 
 ## Publish a registry-tracked work and an offer
@@ -37,7 +37,7 @@ import {IIPAssetRegistry} from "../src/interfaces/IIPAssetRegistry.sol";
 import {
     AssetTokenization, Author, ParentRef, DerivationAttestation, RegistrationParams,
     LicenseTerms, RightsSummary, Ternary, FeeModel,
-    ASSET_TYPE_SOFTWARE, JURISDICTION_WORLDWIDE
+    ASSET_TYPE_SOFTWARE, JURISDICTION_WORLDWIDE, EXCLUSIVE_NONE
 } from "../src/interfaces/IPAssetTypes.sol";
 
 contract Publisher {
@@ -81,7 +81,7 @@ contract Publisher {
             transferable: false,
             revocable: true,
             sublicensable: false,
-            exclusive: false,
+            exclusive: EXCLUSIVE_NONE,
             jurisdictionScope: JURISDICTION_WORLDWIDE,
             rights: RightsSummary({
                 commercialUse: Ternary.NO,

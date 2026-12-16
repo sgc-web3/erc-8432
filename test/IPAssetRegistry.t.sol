@@ -21,7 +21,8 @@ import {
     RegistrationParams,
     AgreementParams,
     ASSET_TYPE_IMAGE,
-    JURISDICTION_WORLDWIDE
+    JURISDICTION_WORLDWIDE,
+    EXCLUSIVE_DECLARED
 } from "../src/interfaces/IPAssetTypes.sol";
 
 /// @dev Extended cheatcode surface (still the canonical HEVM address) so the
@@ -627,7 +628,7 @@ contract IPAssetRegistryTest is TestBase {
         terms.duration = 31_536_000;
         terms.transferable = true;
         terms.revocable = true;
-        terms.exclusive = true;
+        terms.exclusive = EXCLUSIVE_DECLARED;
         terms.jurisdictionScope =
             0x1111111111111111111111111111111111111111111111111111111111111111;
         terms.rights = RightsSummary({
@@ -1274,7 +1275,7 @@ contract IPAssetRegistryTest is TestBase {
         assertEqU(firstExpiry, firstCreatedAt + 100);
 
         vmx.warp(block.timestamp + 25);
-        uint64 secondCreatedAt = uint64(block.timestamp);
+        uint64 secondCreatedAt = firstCreatedAt + 25;
         vmx.prank(address(0x2222));
         bytes32 second =
             reg.acquireAgreement(assetId, termsId, "", bytes32(0));
